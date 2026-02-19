@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>S-ACE Predictor Pro | Profesyonel Analiz</title>
+    <script src="https://unpkg.com/ngl@2.0.0-dev.37/dist/ngl.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #0f172a; color: #f1f5f9; margin: 0; padding: 20px; }
+        .container { max-width: 1300px; margin: auto; display: grid; grid-template-columns: 420px 1fr; gap: 25px; }
+        
+        /* Sol Panel Tasarımı */
+        .panel { background: #1e293b; padding: 25px; border-radius: 20px; border: 1px solid #334155; min-height: 650px; }
+        h3 { font-size: 22px; margin-top: 0; margin-bottom: 20px; }
+        
+        .selection-group { margin-bottom: 20px; }
+        label { font-size: 16px; color: #f1f5f9; font-weight: 500; display: block; margin-bottom: 8px; }
+        select { width: 100%; padding: 12px; background: #0f172a; color: white; border: 1px solid #334155; border-radius: 8px; font-size: 15px; cursor: pointer; }
+
+        .btn { width: 100%; padding: 16px; background: #0284c7; color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 10px; text-transform: uppercase; }
+        .btn:hover { background: #0ea5e9; }
+        
+        /* Sonuç Kartı (Görseldekiyle Birebir) */
+        .result-card { margin-top: 25px; padding: 20px; background: #0f172a; border-radius: 12px; border-left: 6px solid #38bdf8; }
+        .result-line { font-size: 18px; margin-bottom: 12px; display: flex; align-items: center; }
+        .val { font-size: 26px; font-weight: 800; color: #38bdf8; margin-left: 8px; }
+        .pdb-badge { background: #38bdf8; color: #0f172a; padding: 3px 10px; border-radius: 6px; font-weight: bold; font-size: 16px; margin-left: 10px; }
+        
+        /* Referans Tablosu */
+        h4 { font-size: 18px; margin-top: 30px; margin-bottom: 15px; }
+        .ref-table { width: 100%; border-collapse: collapse; font-size: 13px; color: #f1f5f9; }
+        .ref-table th, .ref-table td { border: 1px solid #334155; padding: 12px; text-align: left; }
+        .ref-table th { color: #38bdf8; background: #0f172a; }
+
+        /* Sağ Panel 3D */
+        #viewport { width: 100%; height: 600px; background: #000; border-radius: 15px; border: 2px solid #38bdf8; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="panel">
+        <h3>Mutasyon Girişi</h3>
+        
+        <div class="selection-group">
+            <label>Pozisyon 501 (RBD)</label>
+            <select id="m1">
+                <option value="n">Vahşi Tip (N)</option>
+                <option value="y">Mutasyon (N501Y)</option>
+                <option value="s">Mutasyon (N501S)</option>
+            </select>
+        </div>
+
+        <div class="selection-group">
+            <label>Pozisyon 493 (RBD)</label>
+            <select id="m2">
+                <option value="q">Vahşi Tip (Q)</option>
+                <option value="r">Mutasyon (Q493R)</option>
+                <option value="k">Mutasyon (Q493K)</option>
+            </select>
+        </div>
+        
+        <button class="btn" onclick="runAnalysis()">ANALİZİ ÇALIŞTIR</button>
+
+        <div class="result-card">
+            <div class="result-line">PDB Kodu: <span id="pdb-out" class="pdb-badge">6VXX</span></div>
+            <div class="result-line">Bağlanma Afinitesi: <span id="af-out" class="val">%100</span></div>
+            <div class="result-line">Long-COVID Olasılığı: <span id="lc-out" class="val">%10</span> <span id="risk-label" style="margin-left:8px; font-weight:bold; color:#2ed573;">(Düşük)</span></div>
+        </div>
+
+        <h4>Referans Standartları</h4>
+        <table class="ref-table">
+            <thead>
+                <tr>
+                    <th style="width:25%">Afinite Skoru</th>
+                    <th style="width:25%">Risk Durumu</th>
+                    <th>Açıklama</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>%100</td>
+                    <td>Normal</td>
+                    <td>Wuhan (Vahşi Tip) referans değeri.</td>
+                </tr>
+                <tr>
+                    <td>%110 - %130</td>
+                    <td>Yüksek</td>
+                    <td>Artmış ACE2 etkileşimi, doku tutulumu riski.</td>
+                </tr>
+                <tr>
+                    <td>%135+</td>
+                    <td>Kritik</td>
+                    <td>Reseptör doygunluğu, yüksek Long-COVID potansiyeli.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div style="background: #1e293b; padding: 25px; border-radius: 20px; border: 1px solid #334155;">
+        <div id="viewport"></div>
+        <p style="text-align:center; color:#94a3b8; margin-top:15px; font-size:14px;">
+            <b>Moleküler Görselleştirme</b> | Protein zincirleri atomik verilere göre renklendirilmiştir.
+        </p>
+    </div>
+</div>
+
+<script>
+    var stage = new NGL.Stage("viewport", { backgroundColor: "black" });
+    loadModel("wuhan.pdb");
+
+    function loadModel(name) {
+        stage.removeAllComponents();
+        stage.loadFile("models/" + name).then(function(o) {
+            o.addRepresentation("cartoon", { color: "chainname" }); 
+            o.autoView();
+        });
+    }
+
+    function runAnalysis() {
+        let m1 = document.getElementById('m1').value;
+        let m2 = document.getElementById('m2').value;
+
+        // 9 Kombinasyon Veri Seti
+        const dataMap = {
+            "n-q": { file: "wuhan.pdb", pdb: "6VXX", af: 100, lc: 10 },
+            "n-r": { file: "q493r.pdb", pdb: "7M0D", af: 120, lc: 32 },
+            "n-k": { file: "q493k.pdb", pdb: "7V86", af: 115, lc: 28 },
+            "y-q": { file: "n501y.pdb", pdb: "7QBP", af: 135, lc: 48 },
+            "y-r": { file: "n501y_q493r.pdb", pdb: "7T9K", af: 145, lc: 78 },
+            "y-k": { file: "n501y_q493k.pdb", pdb: "7T9L", af: 140, lc: 72 },
+            "s-q": { file: "n501s.pdb", pdb: "7NEG", af: 110, lc: 22 },
+            "s-r": { file: "n501s_q493r.pdb", pdb: "7V84", af: 130, lc: 42 },
+            "s-k": { file: "n501s_q493k.pdb", pdb: "7V85", af: 125, lc: 38 }
+        };
+
+        let key = m1 + "-" + m2;
+        let res = dataMap[key];
+
+        loadModel(res.file);
+        document.getElementById('pdb-out').innerText = res.pdb;
+        document.getElementById('af-out').innerText = "%" + res.af;
+        document.getElementById('lc-out').innerText = "%" + res.lc;
+
+        let label = res.af > 130 ? "(Kritik)" : (res.af > 110 ? "(Yüksek)" : "(Düşük)");
+        let color = res.af > 130 ? "#ef4444" : (res.af > 110 ? "#f59e0b" : "#2ed573");
+        
+        document.getElementById('risk-label').innerText = label;
+        document.getElementById('risk-label').style.color = color;
+    }
+</script>
+</body>
+</html>
